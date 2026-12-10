@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supply &amp; Demand Interactive</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+        }
+        .container {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+        .graph-container {
+            flex: 1;
+            min-width: 400px;
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+        }
+        .controls {
+            flex: 0 0 280px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .card h3 {
+            margin: 0 0 15px 0;
+            color: #2c3e50;
+            font-size: 16px;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+        .price-input-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .price-input-group label {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        .price-input-group input {
+            flex: 1;
+            padding: 10px 15px;
+            font-size: 18px;
+            border: 2px solid #3498db;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .price-input-group input:focus {
+            outline: none;
+            border-color: #2980b9;
+            box-shadow: 0 0 0 3px rgba(52,152,219,0.2);
+        }
+        .slider-container {
+            margin-top: 10px;
+        }
+        .slider-container input[type="range"] {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        .slider-container input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #3498db;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        .equilibrium-note {
+            font-size: 13px;
+            color: #7f8c8d;
+            text-align: center;
+            margin-top: 10px;
+        }
+        .results-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .result-item {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+        }
+        .result-item.full-width {
+            grid-column: 1 / -1;
+        }
+        .result-label {
+            font-size: 12px;
+            color: #7f8c8d;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .result-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-top: 4px;
+        }
+        .result-item.supply .result-value { color: #e74c3c; }
+        .result-item.demand .result-value { color: #3498db; }
+        .result-item.sold .result-value { color: #27ae60; }
+        .result-item.cs .result-value { color: #3498db; }
+        .result-item.ps .result-value { color: #e74c3c; }
+        .result-item.total .result-value { color: #9b59b6; }
+
+        .surplus-card .result-item.cs {
+            background: rgba(52, 152, 219, 0.1);
+            border: 1px solid rgba(52, 152, 219, 0.3);
+        }
+        .surplus-card .result-item.ps {
+            background: rgba(231, 76, 60, 0.1);
+            border: 1px solid rgba(231, 76, 60, 0.3);
+        }
+        .surplus-card .result-item.total {
+            background: rgba(155, 89, 182, 0.1);
+            border: 1px solid rgba(155, 89, 182, 0.3);
+        }
+
+        .market-status {
+            text-align: center;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+        .market-status.equilibrium {
+            background: #d5f5e3;
+            color: #1e8449;
+        }
+        .market-status.shortage {
+            background: #fadbd8;
+            color: #922b21;
+        }
+        .market-status.surplus {
+            background: #fdebd0;
+            color: #b9770e;
+        }
+
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 15px;
+            font-size: 13px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .legend-color {
+            width: 20px;
+            height: 4px;
+            border-radius: 2px;
+        }
+        .legend-color.supply { background: #e74c3c; }
+        .legend-color.demand { background: #3498db; }
+        .legend-color.price { background: #2ecc71; height: 2px; border: 1px dashed #27ae60; }
+
+        .deadweight-info {
+            margin-top: 15px;
+            padding: 12px;
+            background: #fef9e7;
+            border: 1px solid #f7dc6f;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #7d6608;
+        }
+        .surplus-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 18px;
+            border-radius: 20px;
+            border: 2px solid #9b59b6;
+            background: #9b59b6;
+            color: white;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+            margin-top: 14px;
+        }
+        .surplus-toggle.off {
+            background: white;
+            color: #9b59b6;
+        }
+        .deadweight-info strong {
+            color: #9a7d0a;
+        }
+  /* ── Annotation layer ── */
+  body { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  #annBar {
+    position: fixed; top: 50%; left: 10px; transform: translateY(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    background: rgba(255,255,255,0.93); border: 1px solid #ddd;
+    border-radius: 10px; padding: 8px 5px; box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    z-index: 9999; backdrop-filter: blur(6px);
+  }
+  .ann-sw { width:24px; height:24px; border-radius:50%; border:2px solid transparent; cursor:pointer; transition:transform 0.1s; }
+  .ann-sw.ann-on { border-color:white; box-shadow:0 0 0 2px #555; transform:scale(1.15); }
+  .ann-tl { width:30px; height:30px; border:1px solid #ccc; border-radius:6px; background:white; cursor:pointer; font-size:15px; display:flex; align-items:center; justify-content:center; }
+  .ann-tl.ann-on { background:#2563eb; color:white; border-color:#2563eb; }
+  .ann-act { width:30px; height:30px; border:1px solid #ccc; border-radius:6px; background:white; cursor:pointer; font-size:15px; display:flex; align-items:center; justify-content:center; }
+  .ann-act:hover { background:#f3f4f6; }
+  .ann-div { width:24px; height:1px; background:#ddd; margin:2px 0; }
+  .ann-wrap { position:relative; display:block; line-height:0; }
+  .ann-cv { position:absolute; top:0; left:0; touch-action:none; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; cursor:crosshair; }
+    </style>
+</head>
+<body>
+<div id="annBar">
+  <button class="ann-sw ann-on" data-col="#1a1a1a" style="background:#1a1a1a" title="Black"></button>
+  <button class="ann-sw" data-col="#2563eb" style="background:#2563eb" title="Blue"></button>
+  <button class="ann-sw" data-col="#dc2626" style="background:#dc2626" title="Red"></button>
+  <button class="ann-sw" data-col="#059669" style="background:#059669" title="Green"></button>
+  <div class="ann-div"></div>
+  <button class="ann-tl ann-on" id="annPen" title="Pen">✎</button>
+  <button class="ann-tl" id="annEraser" title="Eraser"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><g transform="rotate(-25 9 9)"><rect x="2" y="6" width="14" height="6" rx="1" fill="currentColor"/><line x1="6" y1="6" x2="6" y2="12" stroke="rgba(255,255,255,0.7)" stroke-width="1.5"/></g></svg></button>
+  <button class="ann-tl" id="annLaser" title="Laser">◎</button>
+  <div class="ann-div"></div>
+  <button class="ann-act" id="annUndo" title="Undo">↩</button>
+  <button class="ann-act" id="annClear" title="Clear">✕</button>
+  <button class="ann-act" id="annSave" title="Save PNG">↓</button>
+</div>
+    <h1>Supply &amp; Demand</h1>
+    <p class="subtitle">Enter a price to see quantities and surplus</p>
+
+    <div class="container">
+        <div class="graph-container">
+            <div class="ann-wrap">
+            <canvas id="graph" width="450" height="400"></canvas>
+            <canvas class="ann-cv" id="ann-graph" width="450" height="400"></canvas>
+            </div>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color supply"></div>
+                    <span>Supply</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color demand"></div>
+                    <span>Demand</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color price"></div>
+                    <span>Your Price</span>
+                </div>
+            </div>
+            <div style="text-align:center;">
+                <button id="surplusToggle" class="surplus-toggle">Surplus: ON</button>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="card">
+                <h3>Set Price</h3>
+                <div class="price-input-group">
+                    <label>P = $</label>
+                    <input type="number" id="priceInput" min="0" max="50" step="0.5" value="25">
+                </div>
+                <div class="slider-container">
+                    <input type="range" id="priceSlider" min="0" max="50" step="0.5" value="25">
+                </div>
+                <div class="equilibrium-note">Equilibrium: P* = $25, Q* = 50</div>
+            </div>
+
+            <div class="card">
+                <h3>Market Outcome</h3>
+                <div id="marketStatus" class="market-status equilibrium">At Equilibrium</div>
+                <div class="results-grid">
+                    <div class="result-item supply">
+                        <div class="result-label">Qty Supplied</div>
+                        <div class="result-value" id="qSupplied">50</div>
+                    </div>
+                    <div class="result-item demand">
+                        <div class="result-label">Qty Demanded</div>
+                        <div class="result-value" id="qDemanded">50</div>
+                    </div>
+                    <div class="result-item sold full-width">
+                        <div class="result-label">Quantity Sold</div>
+                        <div class="result-value" id="qSold">50</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card surplus-card">
+                <h3>Welfare</h3>
+                <div class="results-grid">
+                    <div class="result-item cs">
+                        <div class="result-label">Consumer Surplus</div>
+                        <div class="result-value" id="cs">$625</div>
+                    </div>
+                    <div class="result-item ps">
+                        <div class="result-label">Producer Surplus</div>
+                        <div class="result-value" id="ps">$625</div>
+                    </div>
+                    <div class="result-item total full-width">
+                        <div class="result-label">Total Surplus</div>
+                        <div class="result-value" id="totalSurplus">$1,250</div>
+                    </div>
+                </div>
+                <div id="deadweightInfo" class="deadweight-info" style="display: none;">
+                    <strong>Deadweight Loss:</strong> <span id="dwl">$0</span>
+                    <br>At equilibrium, total surplus would be $1,250
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let showSurplus = true;
+
+        const canvas = document.getElementById('graph');
+        const ctx = canvas.getContext('2d');
+        const priceInput = document.getElementById('priceInput');
+        const priceSlider = document.getElementById('priceSlider');
+
+        // Graph parameters
+        const margin = { top: 30, right: 30, bottom: 50, left: 60 };
+        const width = canvas.width - margin.left - margin.right;
+        const height = canvas.height - margin.top - margin.bottom;
+
+        // Economic parameters
+        // Demand: Qd = 100 - 2P  =>  P = 50 - 0.5Q (inverse demand)
+        // Supply: Qs = 2P        =>  P = 0.5Q (inverse supply)
+        // Equilibrium: P* = 25, Q* = 50
+
+        const maxP = 50;
+        const maxQ = 100;
+
+        function demandQ(p) {
+            return Math.max(0, 100 - 2 * p);
+        }
+
+        function supplyQ(p) {
+            return Math.max(0, 2 * p);
+        }
+
+        function inverseDemand(q) {
+            return 50 - 0.5 * q;
+        }
+
+        function inverseSupply(q) {
+            return 0.5 * q;
+        }
+
+        function toCanvasX(q) {
+            return margin.left + (q / maxQ) * width;
+        }
+
+        function toCanvasY(p) {
+            return margin.top + (1 - p / maxP) * height;
+        }
+
+        function drawGraph(price) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const qd = demandQ(price);
+            const qs = supplyQ(price);
+            const qSold = Math.min(qd, qs);
+
+            // Draw axes
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(margin.left, margin.top);
+            ctx.lineTo(margin.left, margin.top + height);
+            ctx.lineTo(margin.left + width, margin.top + height);
+            ctx.stroke();
+
+            // Axis labels
+            ctx.fillStyle = '#333';
+            ctx.font = '14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Quantity', margin.left + width/2, canvas.height - 10);
+
+            ctx.save();
+            ctx.translate(20, margin.top + height/2);
+            ctx.rotate(-Math.PI/2);
+            ctx.fillText('Price ($)', 0, 0);
+            ctx.restore();
+
+            // Grid lines and labels
+            ctx.strokeStyle = '#eee';
+            ctx.lineWidth = 1;
+            ctx.font = '11px sans-serif';
+            ctx.fillStyle = '#666';
+
+            for (let p = 0; p <= maxP; p += 10) {
+                const y = toCanvasY(p);
+                ctx.beginPath();
+                ctx.moveTo(margin.left, y);
+                ctx.lineTo(margin.left + width, y);
+                ctx.stroke();
+                ctx.textAlign = 'right';
+                ctx.fillText('$' + p, margin.left - 8, y + 4);
+            }
+
+            for (let q = 0; q <= maxQ; q += 20) {
+                const x = toCanvasX(q);
+                ctx.beginPath();
+                ctx.moveTo(x, margin.top);
+                ctx.lineTo(x, margin.top + height);
+                ctx.stroke();
+                ctx.textAlign = 'center';
+                ctx.fillText(q, x, margin.top + height + 18);
+            }
+
+            if (showSurplus) {
+                // Draw Consumer Surplus (blue area)
+                if (qSold > 0) {
+                    ctx.fillStyle = 'rgba(52, 152, 219, 0.3)';
+                    ctx.beginPath();
+                    ctx.moveTo(toCanvasX(0), toCanvasY(price));
+                    ctx.lineTo(toCanvasX(0), toCanvasY(inverseDemand(0)));
+                    ctx.lineTo(toCanvasX(qSold), toCanvasY(inverseDemand(qSold)));
+                    ctx.lineTo(toCanvasX(qSold), toCanvasY(price));
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // Draw Producer Surplus (red area)
+                if (qSold > 0) {
+                    ctx.fillStyle = 'rgba(231, 76, 60, 0.3)';
+                    ctx.beginPath();
+                    ctx.moveTo(toCanvasX(0), toCanvasY(price));
+                    ctx.lineTo(toCanvasX(0), toCanvasY(inverseSupply(0)));
+                    ctx.lineTo(toCanvasX(qSold), toCanvasY(inverseSupply(qSold)));
+                    ctx.lineTo(toCanvasX(qSold), toCanvasY(price));
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // Draw Deadweight Loss (gray area) if not at equilibrium
+                const eqP = 25;
+                const eqQ = 50;
+                if (Math.abs(price - eqP) > 0.5) {
+                    ctx.fillStyle = 'rgba(100, 100, 100, 0.3)';
+                    ctx.beginPath();
+                    ctx.moveTo(toCanvasX(qSold), toCanvasY(inverseDemand(qSold)));
+                    ctx.lineTo(toCanvasX(eqQ), toCanvasY(eqP));
+                    ctx.lineTo(toCanvasX(qSold), toCanvasY(inverseSupply(qSold)));
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+
+            // Draw Supply curve (red)
+            ctx.strokeStyle = '#e74c3c';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(toCanvasX(0), toCanvasY(0));
+            ctx.lineTo(toCanvasX(maxQ), toCanvasY(inverseSupply(maxQ)));
+            ctx.stroke();
+
+            // Draw Demand curve (blue)
+            ctx.strokeStyle = '#3498db';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(toCanvasX(0), toCanvasY(50));
+            ctx.lineTo(toCanvasX(100), toCanvasY(0));
+            ctx.stroke();
+
+            // Draw price line (green dashed)
+            ctx.strokeStyle = '#2ecc71';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 4]);
+            ctx.beginPath();
+            ctx.moveTo(margin.left, toCanvasY(price));
+            ctx.lineTo(margin.left + width, toCanvasY(price));
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw quantity markers
+            ctx.strokeStyle = '#666';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+
+            // Qs marker
+            if (qs > 0 && qs <= maxQ) {
+                ctx.beginPath();
+                ctx.moveTo(toCanvasX(qs), toCanvasY(price));
+                ctx.lineTo(toCanvasX(qs), toCanvasY(0));
+                ctx.stroke();
+            }
+
+            // Qd marker (if different from Qs)
+            if (qd > 0 && qd <= maxQ && Math.abs(qd - qs) > 1) {
+                ctx.beginPath();
+                ctx.moveTo(toCanvasX(qd), toCanvasY(price));
+                ctx.lineTo(toCanvasX(qd), toCanvasY(0));
+                ctx.stroke();
+            }
+
+            ctx.setLineDash([]);
+
+            // Draw points on curves
+            ctx.fillStyle = '#e74c3c';
+            ctx.beginPath();
+            ctx.arc(toCanvasX(qs), toCanvasY(price), 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#3498db';
+            ctx.beginPath();
+            ctx.arc(toCanvasX(qd), toCanvasY(price), 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Equilibrium point
+            ctx.fillStyle = '#27ae60';
+            ctx.beginPath();
+            ctx.arc(toCanvasX(50), toCanvasY(25), 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Labels on curves
+            ctx.font = 'bold 14px sans-serif';
+            ctx.fillStyle = '#e74c3c';
+            ctx.fillText('S', toCanvasX(85), toCanvasY(inverseSupply(85)) - 10);
+            ctx.fillStyle = '#3498db';
+            ctx.fillText('D', toCanvasX(85), toCanvasY(inverseDemand(85)) - 10);
+
+            // Label for P
+            ctx.fillStyle = '#27ae60';
+            ctx.font = '12px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('P = $' + price.toFixed(2), margin.left + width - 70, toCanvasY(price) - 8);
+        }
+
+        function calculateAndUpdate(price) {
+            const qd = demandQ(price);
+            const qs = supplyQ(price);
+            const qSold = Math.min(qd, qs);
+
+            // Consumer Surplus = area under demand, above price, from 0 to qSold
+            // CS = 0.5 * qSold * (inverseDemand(0) - price) when qSold = qd
+            // But when qSold < qd, we need: 0.5 * qSold * (inverseDemand(0) + inverseDemand(qSold) - 2*price) / ...
+            // Actually for a triangle: CS = 0.5 * qSold * (inverseDemand(0) - price) is wrong
+            // CS = integral from 0 to qSold of (inverseDemand(q) - price) dq
+            // = integral of (50 - 0.5q - price) dq from 0 to qSold
+            // = [50q - 0.25q² - price*q] from 0 to qSold
+            // = 50*qSold - 0.25*qSold² - price*qSold
+            // = qSold * (50 - price - 0.25*qSold)
+            // = qSold * (50 - price) - 0.25*qSold²
+
+            // Simpler: it's a trapezoid (or triangle)
+            // Height of demand at q=0 is 50
+            // Height of demand at q=qSold is inverseDemand(qSold)
+            // CS = area above price line, below demand, from 0 to qSold
+            // = 0.5 * qSold * ((50 - price) + (inverseDemand(qSold) - price))
+            // = 0.5 * qSold * (50 + inverseDemand(qSold) - 2*price)
+            // But wait, inverseDemand(qSold) might be >= price or < price
+
+            // Let me think again:
+            // CS is the area between the demand curve and the price, from 0 to qSold
+            // Since demand is linear, this is a triangle with:
+            // - Base = qSold (horizontal)
+            // - Height = inverseDemand(0) - price = 50 - price (at q=0)
+            // But that's only if the triangle goes to q=0
+            // Actually, the shape is a triangle with vertices at:
+            // (0, 50), (0, price), (qSold, price) IF inverseDemand(qSold) = price
+            // If inverseDemand(qSold) > price, it's a trapezoid
+
+            // Let's just use the integral formula:
+            let cs = 0;
+            if (qSold > 0) {
+                // CS = integral of (inverseDemand(q) - price) from 0 to qSold
+                // = integral of (50 - 0.5q - price) from 0 to qSold
+                // = (50 - price)*qSold - 0.25*qSold²
+                cs = (50 - price) * qSold - 0.25 * qSold * qSold;
+                cs = Math.max(0, cs);
+            }
+
+            // Producer Surplus = area above supply, below price, from 0 to qSold
+            // PS = integral of (price - inverseSupply(q)) from 0 to qSold
+            // = integral of (price - 0.5q) from 0 to qSold
+            // = price*qSold - 0.25*qSold²
+            let ps = 0;
+            if (qSold > 0) {
+                ps = price * qSold - 0.25 * qSold * qSold;
+                ps = Math.max(0, ps);
+            }
+
+            // Round CS and PS first, then calculate totals from rounded values
+            // This ensures displayed numbers are consistent (CS + PS = Total)
+            const csRounded = Math.round(cs);
+            const psRounded = Math.round(ps);
+            const totalSurplus = csRounded + psRounded;
+
+            // Deadweight loss (compared to equilibrium)
+            // At equilibrium, total surplus = 0.5 * 50 * 50 = 1250
+            const maxSurplus = 1250;
+            const dwl = maxSurplus - totalSurplus;
+
+            // Update UI
+            document.getElementById('qSupplied').textContent = qs.toFixed(0);
+            document.getElementById('qDemanded').textContent = qd.toFixed(0);
+            document.getElementById('qSold').textContent = qSold.toFixed(0);
+            document.getElementById('cs').textContent = '$' + csRounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            document.getElementById('ps').textContent = '$' + psRounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            document.getElementById('totalSurplus').textContent = '$' + totalSurplus.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+            // Market status
+            const statusEl = document.getElementById('marketStatus');
+            const dwlInfo = document.getElementById('deadweightInfo');
+
+            if (Math.abs(qd - qs) < 1) {
+                statusEl.textContent = 'At Equilibrium';
+                statusEl.className = 'market-status equilibrium';
+                dwlInfo.style.display = 'none';
+            } else if (qd > qs) {
+                const shortage = qd - qs;
+                statusEl.textContent = `Shortage of ${shortage.toFixed(0)} units`;
+                statusEl.className = 'market-status shortage';
+                dwlInfo.style.display = 'block';
+                document.getElementById('dwl').textContent = '$' + dwl;
+            } else {
+                const surplus = qs - qd;
+                statusEl.textContent = `Surplus of ${surplus.toFixed(0)} units`;
+                statusEl.className = 'market-status surplus';
+                dwlInfo.style.display = 'block';
+                document.getElementById('dwl').textContent = '$' + dwl;
+            }
+
+            drawGraph(price);
+        }
+
+        function syncInputs(source) {
+            const value = parseFloat(source.value) || 0;
+            const clamped = Math.max(0, Math.min(50, value));
+
+            if (source === priceInput) {
+                priceSlider.value = clamped;
+            } else {
+                priceInput.value = clamped;
+            }
+
+            calculateAndUpdate(clamped);
+        }
+
+        priceInput.addEventListener('input', () => syncInputs(priceInput));
+        priceSlider.addEventListener('input', () => syncInputs(priceSlider));
+
+        document.getElementById('surplusToggle').addEventListener('click', function() {
+            showSurplus = !showSurplus;
+            this.textContent = showSurplus ? 'Surplus: ON' : 'Surplus: OFF';
+            this.classList.toggle('off', !showSurplus);
+            document.querySelector('.surplus-card').style.display = showSurplus ? '' : 'none';
+            calculateAndUpdate(parseFloat(priceSlider.value));
+        });
+
+        // Initial draw
+        calculateAndUpdate(25);
+    </script>
+<script>
+(function () {
+  const GR = ['graph'];
+  const S = { tool:'pen', color:'#1a1a1a', ink:{'graph':[]}, cur:null, hist:[], laser:null };
+  const aEl = id => document.getElementById('ann-' + id);
+  const isPen = e => e.pointerType==='pen' || e.pointerType==='stylus' || e.pointerType==='mouse';
+
+  function syncSize() {
+    GR.forEach(id => {
+      const gc = document.getElementById(id), ac = aEl(id);
+      if (!gc || !ac) return;
+      const r = gc.getBoundingClientRect();
+      ac.style.width = r.width + 'px'; ac.style.height = r.height + 'px';
+    });
+  }
+  window.addEventListener('resize', syncSize); window.addEventListener('load', syncSize); syncSize();
+
+  function redraw(id) {
+    const cv=aEl(id); if (!cv) return;
+    const c2=cv.getContext('2d'); c2.clearRect(0,0,cv.width,cv.height);
+    for (const st of S.ink[id]) {
+      if (st.pts.length<2) continue;
+      c2.save(); c2.lineCap='round'; c2.lineJoin='round';
+      if (st.eraser) c2.globalCompositeOperation='destination-out';
+      for (let i=0;i<st.pts.length-1;i++) {
+        const a=st.pts[i],b=st.pts[i+1];
+        c2.beginPath(); c2.moveTo(a.x,a.y); c2.lineTo(b.x,b.y);
+        c2.strokeStyle=st.eraser?'rgba(0,0,0,1)':st.color;
+        c2.lineWidth=st.eraser?20:st.lw*(0.5+(a.p+b.p)*0.4); c2.stroke();
+      }
+      c2.restore();
+    }
+    if (S.laser&&S.laser.id===id) {
+      const {x,y}=S.laser; c2.save();
+      const g=c2.createRadialGradient(x,y,3,x,y,11);
+      g.addColorStop(0,'rgba(255,10,10,0.55)'); g.addColorStop(1,'rgba(255,10,10,0)');
+      c2.fillStyle=g; c2.beginPath(); c2.arc(x,y,11,0,2*Math.PI); c2.fill();
+      c2.fillStyle='#ff1200'; c2.beginPath(); c2.arc(x,y,4.5,0,2*Math.PI); c2.fill();
+      c2.fillStyle='rgba(255,255,255,0.9)'; c2.beginPath(); c2.arc(x,y,1.8,0,2*Math.PI); c2.fill();
+      c2.restore();
+    }
+  }
+  function getPos(e,cv) {
+    const r=cv.getBoundingClientRect();
+    return {x:(e.clientX-r.left)*(cv.width/r.width),y:(e.clientY-r.top)*(cv.height/r.height),p:e.pressure>0?e.pressure:0.5};
+  }
+  GR.forEach(id => {
+    const cv=aEl(id); if (!cv) return;
+    cv.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+    cv.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+    cv.addEventListener('selectstart',e=>e.preventDefault());
+    cv.addEventListener('dragstart',e=>e.preventDefault());
+    cv.addEventListener('pointerdown',e=>{
+      if (!isPen(e)) return; e.preventDefault();
+      if (S.tool==='laser') return;
+      S.cur={id,color:S.color,lw:1.5,eraser:S.tool==='eraser',pts:[getPos(e,cv)]};
+      cv.setPointerCapture(e.pointerId);
+    });
+    cv.addEventListener('pointermove',e=>{
+      if (!isPen(e)) return; e.preventDefault();
+      if (S.tool==='laser') {S.laser={...getPos(e,cv),id}; redraw(id); return;}
+      if (!S.cur||S.cur.id!==id) return;
+      S.cur.pts.push(getPos(e,cv));
+      const pts=S.cur.pts,n=pts.length; if (n<2) return;
+      const a=pts[n-2],b=pts[n-1];
+      const c2=cv.getContext('2d'); c2.save(); c2.lineCap='round'; c2.lineJoin='round';
+      if (S.cur.eraser){c2.globalCompositeOperation='destination-out';c2.strokeStyle='rgba(0,0,0,1)';c2.lineWidth=20;}
+      else{c2.strokeStyle=S.cur.color;c2.lineWidth=S.cur.lw*(0.5+(a.p+b.p)*0.4);}
+      c2.beginPath(); c2.moveTo(a.x,a.y); c2.lineTo(b.x,b.y); c2.stroke(); c2.restore();
+    });
+    function endStroke(e) {
+      if (!isPen(e)) return;
+      if (S.tool==='laser'){S.laser=null;redraw(id);return;}
+      if (!S.cur||S.cur.id!==id) return;
+      S.ink[id].push(S.cur); S.hist.push(id); S.cur=null; redraw(id);
+    }
+    cv.addEventListener('pointerup',endStroke); cv.addEventListener('pointercancel',endStroke);
+    cv.addEventListener('pointerleave',e=>{if(isPen(e)&&S.tool==='laser'){S.laser=null;redraw(id);}});
+  });
+  function activateTool(t) {
+    S.tool=t;
+    ['Pen','Eraser','Laser'].forEach(n=>document.getElementById('ann'+n).classList.toggle('ann-on',t===n.toLowerCase()));
+    if (t!=='laser'){S.laser=null;GR.forEach(redraw);}
+  }
+  ['Pen','Eraser','Laser'].forEach(n=>document.getElementById('ann'+n).addEventListener('click',()=>activateTool(n.toLowerCase())));
+  document.querySelectorAll('.ann-sw').forEach(b=>b.addEventListener('click',()=>{
+    S.color=b.dataset.col;
+    document.querySelectorAll('.ann-sw').forEach(x=>x.classList.toggle('ann-on',x===b));
+    activateTool('pen');
+  }));
+  document.getElementById('annUndo').addEventListener('click',()=>{if(!S.hist.length)return;const id=S.hist.pop();S.ink[id].pop();redraw(id);});
+  document.getElementById('annClear').addEventListener('click',()=>{GR.forEach(id=>{S.ink[id]=[];redraw(id);});S.hist=[];});
+  document.getElementById('annSave').addEventListener('click',()=>{
+    const gc=document.getElementById('graph'),ov=aEl('graph');
+    const tmp=document.createElement('canvas'); tmp.width=gc.width; tmp.height=gc.height;
+    const c2=tmp.getContext('2d'); c2.drawImage(gc,0,0); c2.drawImage(ov,0,0);
+    tmp.toBlob(blob=>{
+      const file=new File([blob],'supply-demand-annotated.png',{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file]}).catch(()=>{});
+      else{const a=document.createElement('a');a.download=file.name;a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+    },'image/png');
+  });
+})();
+</script>
+</body>
+</html>
